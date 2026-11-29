@@ -13,8 +13,13 @@ with tempfile.TemporaryDirectory() as t:
     else:raise AssertionError('unknown DLL accepted')
     # synthetic header fixture to test the exact in-place patch without distributing original DLL
     buf=bytearray(0xf000)
+    buf[0x100:0x100+len(d.HINT)]=d.HINT
     for _,p,n in d.METHODS:struct.pack_into('<HHII',buf,p,0x3013,4,n,0)
     d.ORIGINAL=d.sha(buf)
-    result=d.disable(bytes(buf))
+    expected=bytearray(buf)
+    for _,p,n in d.METHODS:
+        struct.pack_into('<HHII',expected,p,0x3003,0,1,0);expected[p+12:p+12+n]=b'\x2a'+bytes(n-1)
+    expected[0x100:0x100+len(d.HINT)]=(' '*(len(d.HINT)//2)).encode('utf-16le');d.PATCHED=d.sha(expected)
+    result=d.disable(bytes(buf));assert result==expected
     for _,p,n in d.METHODS:assert result[p:p+13]==struct.pack('<HHII',0x3003,0,1,0)+b'\x2a' and not any(result[p+13:p+12+n])
 print('PASS: OGG conversion, automatic detection, unknown DLL rejected, synthetic IL patch')

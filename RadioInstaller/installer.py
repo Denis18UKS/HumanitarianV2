@@ -78,12 +78,12 @@ def change(root,folder=None):
 def dev_state(root):
     d,b=context(root);dll=d/'Managed'/'Assembly-CSharp.dll';current=dll.read_bytes()
     if sha(current)==dev_patch.ORIGINAL:return 'Dev-режим доступен (исходная DLL)'
-    backup=b/'Assembly-CSharp.dll.original'
-    if backup.is_file() and sha(backup.read_bytes())==dev_patch.ORIGINAL and current==dev_patch.disable(backup.read_bytes()):return 'Dev-режим отключён'
+    if sha(current)==dev_patch.PATCHED:return 'Dev-режим отключён (проверенная DLL)'
     return 'Неизвестная DLL — Dev-патч заблокирован'
 def dev_change(root,restore=False):
     no_game();d,b=context(root);dll=d/'Managed'/'Assembly-CSharp.dll';current=dll.read_bytes()
     backup=b/'Assembly-CSharp.dll.original'
+    if sha(current)==dev_patch.PATCHED and not restore:return dev_state(root)
     if sha(current)==dev_patch.ORIGINAL:original=current
     elif backup.is_file() and sha(backup.read_bytes())==dev_patch.ORIGINAL and current==dev_patch.disable(backup.read_bytes()):original=backup.read_bytes()
     else:raise ValueError('DLL не совпадает с Astra 0.7. Не изменено.')
@@ -173,5 +173,7 @@ class API:
         with self.lock:return dev_change(root,restore)
 def main():
     import webview
-    api=API();api.window=webview.create_window('Humanitarian | Radio Installer 1.1',str(ROOT/'web'/'installer.html'),js_api=api,width=1050,height=830,min_size=(790,630));webview.start(gui='edgechromium' if sys.platform=='win32' else None,debug=False)
+    api=API();api.window=webview.create_window('Humanitarian | Radio Installer 1.1',str(ROOT/'web'/'installer.html'),js_api=api,width=1050,height=830,min_size=(790,630))
+    api.window.events.closing += lambda: not api.lock.locked()
+    webview.start(gui='edgechromium' if sys.platform=='win32' else None,debug=False)
 if __name__=='__main__':main()
